@@ -336,6 +336,7 @@ class LeadWebhookDeliveryTest extends TestCase
         Http::assertSent(fn (Request $request) => $request['form']['type'] === 'xclusive'
             && $request['enquiry']['franchise_model'] === 'X-Clusive');
         foreach (LeadDelivery::query()->where('status', 'delivered')->get() as $delivery) {
+            $this->assertSame('detailing-devils-website', $delivery->payload['website_source']);
             $json = json_encode($delivery->payload);
             foreach ([
                 'dob',
@@ -474,6 +475,7 @@ class LeadWebhookDeliveryTest extends TestCase
         return [
             'unauthorized' => [401, ['error' => 'private response'], 'authentication_rejected'],
             'forbidden' => [403, [], 'authentication_rejected'],
+            'endpoint not found' => [404, ['message' => 'Not Found'], 'unexpected_http_status'],
             'duplicate' => [409, ['duplicate' => true], 'conflict'],
             'bad request' => [400, ['message' => 'Invalid phone'], 'validation_rejected'],
             'invalid' => [422, ['errors' => ['phone' => 'private number']], 'validation_rejected'],

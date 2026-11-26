@@ -2,6 +2,12 @@
 
 Disabled by default. Database setup does not activate delivery. Existing forms, OTP, emails and lead-saving code are unchanged.
 
+## Verified deployment
+
+CallVault delivery was verified live on 26 November 2026: one synthetic homepage submission was saved, discovered by Apache's existing scheduler and accepted with HTTP 200 on its first attempt. Both the homepage test and the separate direct API test were confirmed once in CallVault's Service workspace. Four original activation checkpoints remain unchanged. Production delivery is enabled; local delivery remains disabled. The setup and first-activation instructions below apply only to a fresh installation, not this already activated database. Do not rerun activation, reset checkpoints or replay historical leads.
+
+Stale Apache configuration initially prevented discovery; after the owner removed it, the existing lead delivered automatically without resubmission or a manual delivery run. Verify effective CLI settings when changing the production environment. CallVault follow-up: the dedicated Service field did not display the submitted service interest, and the CRM marked Meta Lead events as sent for the QA records. Those mapping/reporting concerns require provider review; no website runtime changes were made.
+
 ## Setup
 
 First test and agree the HTTPS receiver, authentication, payload and acceptance contract with CallVault. Confirm that HTTP 200/201 mean the lead was accepted durably, not merely that a request reached the server. Agree idempotency and uncertain-response recovery: duplicate-free delivery requires receiver support for `lead_reference`. Confirm privacy handling, that the franchise record types identify the intended website leads, and that CallVault does not already import them.
@@ -53,6 +59,15 @@ php artisan leads:deliver --activate
 ```
 
 Confirmation defaults to No. `--activate --force` is the explicit non-interactive alternative. Four checkpoint rows permanently exclude all existing IDs; activation sends nothing. Repeating it preserves the original cutoffs. Missing/partial checkpoints stop delivery and require recovery, never automatic recreation. Submissions before the initial cutover are intentionally excluded.
+
+Before first activation, run `php artisan leads:deliver --status` and confirm zero checkpoints and zero deliveries on the actual target database. If any exist, stop for review: `--activate` does not establish a fresh cutoff or clear an old backlog. Do not reset checkpoints or automatically replay old pending, failed or review entries. The activation point is the one-time `--activate` operation, not a later change to the enabled flag. Keep the interval between activation and enabling short and intentional.
+
+### CallVault activation checklist (separate approval required)
+
+1. Keep `LEAD_DELIVERY_ENABLED=false`. Configure the existing `LEAD_DELIVERY_WEBHOOK_URL` as `https://callvault.onrender.com/webhook/lead` and set `LEAD_DELIVERY_TOKEN` securely to the separately issued production token. CallVault requires a token; the generic sender's optional-token support does not make it optional for this provider. Do not use the handoff's sample token or add duplicate `CRM_*` settings. `LEAD_DELIVERY_URL` is not a supported configuration key.
+2. Confirm that the website still exclusively owns the three franchise record types below and that CallVault's documented authentication, acceptance and idempotency contract is approved. Only then set `LEAD_DELIVERY_CONTRACT_CONFIRMED=true` and `LEAD_DELIVERY_FRANCHISE_SOURCES_CONFIRMED=true`, leaving delivery disabled. Refresh effective Laravel configuration through the approved host procedure if configuration is cached.
+3. Verify the intended host/database and initial empty delivery state with `php artisan leads:deliver --status`. At the approved cutover, run `php artisan leads:deliver --activate` once and confirm four checkpoints, zero deliveries. Do not run a migration, historical import or checkpoint reset.
+4. Only after explicit activation approval, enable `LEAD_DELIVERY_ENABLED=true` and refresh effective configuration if needed. Reuse the existing one-minute scheduler; no extra cron or observer is needed. Inspect `--status` for delivery outcomes. This checklist is preparation only, not authorization to execute it.
 
 ## Cron
 
@@ -113,7 +128,7 @@ HTTP 202 and unexpected responses require attention; they are not automatically 
 | FOFO | `tbl_common_leads.id`; `record_type=FOFO` | `add_franchise_date` |
 | X-Clusive | `tbl_common_leads.id`; `record_type=xclusive` | `add_franchise_date` |
 
-The homepage Franchise Enquiry CTA reaches its existing service-enquiry form; this classification is preserved. Franchise `record_type` alone does not prove website ownership; confirm other writers and X-Clusive's provisional type before activation.
+The homepage Franchise Enquiry CTA reaches its existing service-enquiry form; this classification is intentionally preserved. The owner has confirmed that `prime-franchise`, `FOFO` and `xclusive` are exclusive to this website. Exact, case-sensitive filtering on those types therefore selects the intended franchise rows; Enquiry additionally requires `source=website-home` and `query_type=service-enquiry`. Other applications must not write these reserved markers. A matching `record_type` is not independently authenticated provenance: if another writer starts using one, filtering cannot distinguish it and delivery must be paused until ownership is resolved. The confirmation flag records the operational approval; it does not detect other writers automatically.
 
 Existing tables use Query Builder, not enquiry/franchise models. The Enquiry table remains MyISAM; franchise remains InnoDB. FOFO/X-Clusive use the timestamp default, while Prime supplies application-local time. MySQL timestamps are converted to UTC using `UNIX_TIMESTAMP()`; date-only `created_date` is never substituted. The audited session offset matches `Asia/Kolkata` (+05:30); verify web/CLI settings on the eventual host.
 
@@ -239,4 +254,4 @@ X-Clusive:
 - Discovery anti-joins IDs above the fixed cutoffs; cutoffs never advance, so late-committing lower IDs remain discoverable. The post-activation scan grows over time; real MySQL query-plan/performance testing remains a deployment check.
 - MySQL advisory locking, expiring per-attempt leases and claim tokens prevent normal overlap and stale updates. No database transaction is held open across HTTP. Repeated attempts require receiver-side idempotency; the sender alone cannot guarantee exactly-once creation after an uncertain response.
 - Separate accepted homepage rows remain separate leads. Polling cannot recover source rows deleted before discovery or reconstruct their initial values after other applications edit them. Retries use the original encrypted snapshot; keep its decryption keys.
-- Tests use isolated in-memory SQLite and mocked HTTP. The additive table has been created on the shared MySQL 5.7.29 database, but native MySQL concurrency/performance, cPanel cron and actual provider acceptance remain unverified. No connected database writes or real API calls are authorized by this guide.
+- Tests use isolated in-memory SQLite and mocked HTTP. The additive table is installed on shared MySQL 5.7.29, and Apache scheduler delivery and CallVault acceptance were verified as described above. Native MySQL concurrency/performance remain unverified. Any further database writes or real API tests require explicit owner approval; this guide alone does not authorize them.
