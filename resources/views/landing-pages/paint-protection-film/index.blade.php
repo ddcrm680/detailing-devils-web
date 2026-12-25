@@ -195,7 +195,7 @@
       </div>
     </div>
     <div class="hero-media">
-      <video src="{{ asset('paint-protection-film/videos/hilux.mp4') }}" autoplay muted loop playsinline preload="metadata"></video>
+      <video src="{{ asset('ppf-assets/videos/hilux.mp4') }}" autoplay muted loop playsinline preload="metadata"></video>
     </div>
   </div>
 </section>
@@ -225,7 +225,7 @@
 <!-- FEATURE BAND -->
 <div class="band"><section><div class="wrap band-grid">
   <div class="band-media">
-    <video src="{{ asset('paint-protection-film/videos/lexus.mp4') }}" autoplay muted loop playsinline preload="metadata"></video>
+    <video src="{{ asset('ppf-assets/videos/lexus.mp4') }}" autoplay muted loop playsinline preload="metadata"></video>
   </div>
   <div>
     <div class="h2" style="margin-bottom:18px">Real protection, <em>invisible finish</em></div>
@@ -295,12 +295,12 @@
     <div class="h2">Our <em>work</em></div>
     <p class="lead">Real Dragon PPF jobs from our studios — tap any clip to play.</p>
     <div class="vwall">
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/hilux.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Hilux · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/defender.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Land Rover Defender · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/kushaq.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Skoda Kushaq · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/fortuner.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Fortuner · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/dragon-ppf.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Dragon PPF · Built tough</div></div>
-      <div class="vitem"><video src="{{ asset('paint-protection-film/videos/lexus.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Lexus · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/hilux.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Hilux · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/defender.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Land Rover Defender · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/kushaq.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Skoda Kushaq · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/fortuner.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Fortuner · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/dragon-ppf.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Dragon PPF · Built tough</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/lexus.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Lexus · Dragon PPF</div></div>
     </div>
   </div>
 </section>

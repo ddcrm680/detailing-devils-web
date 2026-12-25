@@ -8,9 +8,11 @@ class PpfLandingPageTest extends TestCase
 {
     public function test_standalone_campaign_routes_render_without_the_shared_layout(): void
     {
+        $this->assertDirectoryDoesNotExist(public_path('paint-protection-film'));
+
         $this->get('/paint-protection-film')->assertOk()
             ->assertSee('Paint Protection Film')
-            ->assertSee('paint-protection-film/videos/hilux.mp4', false)
+            ->assertSee('ppf-assets/videos/hilux.mp4', false)
             ->assertSee(route('legal.privacy'), false)
             ->assertSee('method="POST"', false)
             ->assertSee('id="submitBtn" disabled', false)
@@ -35,7 +37,7 @@ class PpfLandingPageTest extends TestCase
         $this->get('/paint-protection-film')->assertSee($match[1], false);
         foreach (['hilux', 'lexus', 'defender', 'kushaq', 'fortuner', 'dragon-ppf'] as $video) {
             $this->assertSame(hash_file('sha256', $source.'/videos/'.$video.'.mp4'),
-                hash_file('sha256', public_path('paint-protection-film/videos/'.$video.'.mp4')));
+                hash_file('sha256', public_path('ppf-assets/videos/'.$video.'.mp4')));
         }
     }
 
