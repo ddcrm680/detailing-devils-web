@@ -6,6 +6,36 @@ use Tests\TestCase;
 
 class PpfLandingPageTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set('services.ppf_gtm_id', null);
+    }
+
+    public function test_valid_gtm_renders_once_in_both_pages_without_conversion_tags(): void
+    {
+        config()->set('services.ppf_gtm_id', 'GTM-K3BTQPM9');
+        foreach (['/paint-protection-film', '/paint-protection-film/thank-you'] as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+            $this->assertSame(1, substr_count($html, 'https://www.googletagmanager.com/gtm.js?id='));
+            $this->assertSame(1, substr_count($html, 'https://www.googletagmanager.com/ns.html?id=GTM-K3BTQPM9'));
+            $this->assertLessThan(strpos($html, '<meta charset'), strpos($html, '<!-- Google Tag Manager -->'));
+            $this->assertMatchesRegularExpression('/<body>\s*<!-- Google Tag Manager \(noscript\) -->/', $html);
+            $this->assertStringNotContainsString('gtag(', $html);
+            $this->assertStringNotContainsString('fbq(', $html);
+        }
+    }
+
+    public function test_invalid_or_empty_gtm_configuration_emits_no_tags(): void
+    {
+        foreach ([null, '', 'GTM-', 'gtm-K3BTQPM9', 'GTM-ABC<script>', [], 'GTM-ABC'."\n"] as $id) {
+            config()->set('services.ppf_gtm_id', $id);
+            foreach (['/paint-protection-film', '/paint-protection-film/thank-you'] as $path) {
+                $this->get($path)->assertOk()->assertDontSee('googletagmanager.com', false);
+            }
+        }
+    }
+
     public function test_standalone_campaign_routes_render_without_the_shared_layout(): void
     {
         $this->assertDirectoryDoesNotExist(public_path('paint-protection-film'));

@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+@php
+    $ppfGtmId = config('services.ppf_gtm_id');
+    $ppfGtmEnabled = is_string($ppfGtmId) && preg_match('/\AGTM-[A-Z0-9]+\z/', $ppfGtmId) === 1;
+@endphp
+@if ($ppfGtmEnabled)
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer',@json($ppfGtmId));</script>
+<!-- End Google Tag Manager -->
+@endif
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Paint Protection Film (PPF) — Detailing Devils | Dragon PPF · From ₹70,000</title>
@@ -161,6 +174,12 @@
 </style>
 </head>
 <body>
+@if ($ppfGtmEnabled)
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ $ppfGtmId }}"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+@endif
 
 <header>
   <div class="wrap nav">
