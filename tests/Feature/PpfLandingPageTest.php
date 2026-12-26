@@ -50,6 +50,16 @@ class PpfLandingPageTest extends TestCase
         }
     }
 
+    public function test_ppf_reuses_the_existing_international_phone_assets_once(): void
+    {
+        $html = $this->get('/paint-protection-film')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'intl-tel-input@29.1.2/dist/css/intlTelInput.css'));
+        $this->assertSame(1, substr_count($html, 'intl-tel-input@29.1.2/dist/js/intlTelInput.min.js'));
+        $this->assertStringContainsString('id="ppf-phone" name="phone" required autocomplete="tel"', $html);
+        $this->assertStringContainsString('data.phone = phoneIti.getNumber();', $html);
+        $this->assertStringNotContainsString('pattern="[0-9+ ]{10,15}"', $html);
+    }
+
     public function test_invalid_or_empty_gtm_configuration_emits_no_tags(): void
     {
         foreach ([null, '', 'GTM-', 'gtm-K3BTQPM9', 'GTM-ABC<script>', [], 'GTM-ABC'."\n"] as $id) {

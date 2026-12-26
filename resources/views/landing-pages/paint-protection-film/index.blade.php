@@ -17,6 +17,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Paint Protection Film (PPF) — Detailing Devils | Dragon PPF · From ₹70,000</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@29.1.2/dist/css/intlTelInput.css">
 <style>
   :root{
     --bg:#f4f5f7; --card:#ffffff; --soft:#eef1f4;
@@ -160,6 +161,16 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   .field input,.field textarea{width:100%;background:#fff;border:1px solid #d5d9e0;border-radius:10px;padding:12px 13px;color:var(--ink);font-size:14.5px;font-family:inherit}
   .field input:focus,.field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
   .field textarea{resize:vertical;min-height:62px}
+  .ppf-phone-field{min-width:0}
+  @media(max-width:480px){.leadform .ppf-phone-row{grid-template-columns:1fr}}
+  .ppf-phone.iti--input-container{width:100%;min-width:0}
+  .ppf-phone{font-family:inherit;font-size:14.5px;--iti-border-color:#d5d9e0;--iti-border-radius:10px;--iti-country-selector-bg:#fff;--iti-hover-color:var(--soft)}
+  .ppf-phone .iti__country-selector{max-width:calc(100vw - 36px)}
+  .ppf-phone.iti--fullscreen-popup{padding-inline:var(--iti-mobile-popup-margin)!important}
+  .ppf-phone .iti__search-input{min-height:44px;font:inherit}
+  .ppf-phone .iti__selected-country:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  #ppf-phone-error{display:block;color:var(--accent);font-size:12px;margin-top:5px}
+  #ppf-phone-error:empty{display:none}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .leadform .btn{width:100%;margin-top:6px;font-size:16px;padding:15px}
   .consent{color:#9aa0a8;font-size:11.5px;margin-top:10px;text-align:center}
@@ -357,8 +368,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="sm">Your details are safe with us.</div>
 
         <div class="field"><label>Full Name *</label><input type="text" name="name" required placeholder="Your name"></div>
-        <div class="two">
-          <div class="field"><label>Phone / WhatsApp *</label><input type="tel" name="phone" required pattern="[0-9+ ]{10,15}" placeholder="10-digit mobile"></div>
+        <div class="two ppf-phone-row">
+          <div class="field ppf-phone-field">
+            <label for="ppf-phone">Phone / WhatsApp *</label>
+            <input type="tel" id="ppf-phone" name="phone" required autocomplete="tel" inputmode="tel" aria-describedby="ppf-phone-error">
+            <span id="ppf-phone-error" role="alert"></span>
+          </div>
           <div class="field"><label>City</label><input type="text" name="city" placeholder="e.g. Delhi"></div>
         </div>
         <div class="field"><label>Car Make &amp; Model</label><input type="text" name="car" placeholder="e.g. Toyota Fortuner"></div>
@@ -391,6 +406,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <a class="btn btn-red" href="#quote">Get Quote</a>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@29.1.2/dist/js/intlTelInput.min.js"></script>
 <script>
   // capture gclid / source for Google Ads lead tracking
   (function(){
@@ -410,16 +426,60 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   // ====== PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW (see INTEGRATION.md) ======
   var SHEET_ENDPOINT = "https://script.google.com/macros/s/AKfycbyA3FUKqjQwBrvGvBoaeh6B0cPV5TSWKM9LqAjyzMOJj2pLAEHVz9H6G9qQ1m0qBqA/exec";
 
+  var phoneInput = document.getElementById('ppf-phone');
+  var phoneError = document.getElementById('ppf-phone-error');
+  var phoneIti = window.intlTelInput?.(phoneInput, {
+    initialCountry: window.history.state?.ppfPhoneCountry || 'in',
+    separateDialCode: true,
+    strictMode: true,
+    numberDisplayFormat: 'NATIONAL',
+    allowedNumberTypes: ['MOBILE', 'FIXED_LINE_OR_MOBILE'],
+    containerClass: 'ppf-phone',
+    dropdownParent: document.body,
+    loadUtils: () => import('https://cdn.jsdelivr.net/npm/intl-tel-input@29.1.2/dist/js/utils.js'),
+  });
+  var phoneReady = false;
+  var phoneUnavailable = !phoneIti;
+  function rememberPhoneCountry(){
+    window.history.replaceState({...window.history.state, ppfPhoneCountry: phoneIti.getSelectedCountry().iso2}, '');
+  }
+  function clearPhoneError(){
+    phoneError.textContent = '';
+    phoneInput.removeAttribute('aria-invalid');
+  }
+  function resizePhoneDropdown(){
+    var dropdown = document.querySelector('.ppf-phone .iti__country-selector');
+    if (dropdown?.closest('.iti--inline-country-selector')) dropdown.style.width = phoneInput.offsetWidth + 'px';
+  }
+  if (phoneIti) {
+    phoneIti.promise.then(function(){phoneReady = true; rememberPhoneCountry();}).catch(function(){phoneUnavailable = true;});
+    phoneInput.addEventListener('countrychange', function(){rememberPhoneCountry(); clearPhoneError();});
+    phoneInput.addEventListener('open:countryselector', resizePhoneDropdown);
+    window.addEventListener('resize', resizePhoneDropdown);
+  }
+  phoneInput.addEventListener('input', clearPhoneError);
+
   var submitting = false;
   var submitBtn = document.getElementById('submitBtn');
   submitBtn.disabled = false;
   document.getElementById('leadForm').addEventListener('submit', function(e){
     e.preventDefault();
     if (submitting) return;
+    clearPhoneError();
+    var phoneMessage = phoneUnavailable ? 'Phone verification could not load. Please reload this page.'
+      : !phoneReady ? 'Phone verification is loading. Please try again in a moment.'
+      : !phoneIti.isValidNumber() ? 'Enter a valid phone number for the selected country.' : '';
+    if (phoneMessage) {
+      phoneError.textContent = phoneMessage;
+      phoneInput.setAttribute('aria-invalid', 'true');
+      phoneInput.focus();
+      return;
+    }
     submitting = true;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending...';
     var data = Object.fromEntries(new FormData(e.target).entries());
+    data.phone = phoneIti.getNumber();
     var csrfToken = data._token;
     delete data._token;
     data.timestamp = new Date().toISOString();

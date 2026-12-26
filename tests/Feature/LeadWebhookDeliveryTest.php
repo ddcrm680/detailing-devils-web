@@ -199,6 +199,18 @@ class LeadWebhookDeliveryTest extends TestCase
         $this->assertEqualsCanonicalizing(['PPF Enquiry', 'Enquiry', 'Prime Franchise Application', 'FOFO Franchise Application', 'X-Clusive Franchise Application'], LeadDelivery::query()->where('source_record_id', '>', 0)->get()->map(fn ($delivery) => $delivery->payload['form']['name'])->all());
     }
 
+    public function test_ppf_accepts_international_mobile_numbers_without_changing_their_country_code(): void
+    {
+        foreach (['+919876543210', '+12025550123'] as $phone) {
+            $this->postJson(route('landing.ppf.store'), array_replace($this->ppfFields(), ['phone' => $phone]))->assertOk();
+            $row = DB::table('tbl_SaveContactForm7_8')->orderByDesc('id')->first();
+            $this->assertSame($phone, $row->your_phone);
+            $payload = app(LeadSources::class)->payload('homepage', $row, (string) Str::uuid());
+            $this->assertSame($phone, $payload['customer']['mobile']);
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_ppf_validation_respects_existing_column_limits_and_never_activates_delivery(): void
     {
         $data = $this->ppfFields();
