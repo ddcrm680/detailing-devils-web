@@ -105,6 +105,17 @@ class PpfLandingPageTest extends TestCase
         }
     }
 
+    public function test_all_campaign_videos_remain_available_with_deferred_work_grid_loading(): void
+    {
+        $html = $this->get('/paint-protection-film')->assertOk()->getContent();
+        preg_match_all('/<video\b[^>]*>/', $html, $matches);
+        $this->assertCount(8, $matches[0]);
+        $this->assertCount(2, array_filter($matches[0], fn ($video) => str_contains($video, 'autoplay muted loop playsinline preload="metadata"')));
+        $this->assertCount(6, array_filter($matches[0], fn ($video) => str_contains($video, 'controls playsinline preload="none"')));
+        preg_match_all('/<video\b[^>]*src="([^"]+)"/', $html, $sources);
+        $this->assertCount(6, array_unique($sources[1]));
+    }
+
     public function test_form_preserves_agency_redirect_and_keeps_tracking_inactive(): void
     {
         $html = $this->get('/paint-protection-film')->assertOk()->getContent();

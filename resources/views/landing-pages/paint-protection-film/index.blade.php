@@ -182,6 +182,66 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   footer{background:var(--ink);color:#c7cace;padding:34px 0 44px;font-size:13px}
   footer .logo{margin-bottom:12px}
   footer .logo img{height:40px}
+
+  /* Responsive campaign polish; desktop layout remains unchanged. */
+  #quote{scroll-margin-top:80px}
+  @media(max-width:880px){
+    section{padding:36px 0}
+    .nav .btn{min-height:44px}
+    .hero{padding:0}
+    .hero-grid{padding:36px 18px 32px;gap:24px}
+    .hero h1{font-size:clamp(28px,7.5vw,34px);line-height:1.1}
+    .eyebrow{padding:6px 10px;letter-spacing:.08em;margin-bottom:14px}
+    .pricebar{gap:6px 10px;margin:18px 0 6px}
+    .pricebar .amt{font-size:clamp(30px,8vw,36px)}
+    .hero p.sub{font-size:15px;line-height:1.6;margin-bottom:18px}
+    .hero .cta{max-width:440px;gap:10px}
+    .hero .cta .btn{flex:1 1 140px;min-height:48px;padding:13px 16px}
+    .hero .microtrust{gap:8px 16px;margin-top:16px;font-size:12.5px}
+    .hero-media{width:100%;max-width:560px;justify-self:center}
+    .h2{font-size:clamp(25px,6.5vw,28px);line-height:1.2}
+    .lead{font-size:14px;line-height:1.6;margin-bottom:22px}
+    .why,.proc,.vwall{gap:12px}
+    .wcard{padding:16px}
+    .feat-list li:last-child{margin-bottom:0}
+    .pcard{padding:24px 18px}
+    .pcard .pp{font-size:36px}
+    .warr{padding:22px 20px;gap:16px}
+    .warr .txt{min-width:0;flex:1 1 220px}
+    .warr .big{font-size:36px}
+    .pstep{padding:16px 12px}
+    .vitem .cap{padding:9px 10px;font-size:12.5px;line-height:1.4;min-height:53px}
+    .form-grid{gap:24px}
+    .form-left h2{font-size:27px;line-height:1.2}
+    .form-left p{margin-bottom:18px}
+    .flist li{margin-bottom:12px}
+    .leadform{padding:22px 20px}
+    .field label{font-size:13px}
+    .field input,.field textarea,.ppf-phone,.ppf-phone .iti__search-input{font-size:16px}
+    .field input,.field textarea{scroll-margin-top:90px;scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+    .consent{font-size:12.5px;color:var(--mut);line-height:1.6}
+    .faq details{padding:0}
+    .faq summary{min-height:48px;padding:12px 0;font-size:15px}
+    .faq p{padding:0 0 14px;font-size:14px}
+    footer{padding:28px 0;font-size:14px}
+    footer a{display:inline-flex;align-items:center;min-height:44px;vertical-align:middle}
+  }
+  @media(min-width:700px) and (max-width:900px){
+    .vwall{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media(max-width:760px){
+    body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+    .mbar{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+    .mbar .btn{min-height:48px}
+    .formsec:focus-within ~ .mbar{display:none}
+  }
+  @media(max-width:359px){
+    .proc{grid-template-columns:1fr}
+    .pstep{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:12px;padding:14px;text-align:left}
+    .pstep .num{grid-row:1/3;width:36px;height:36px;margin:0}
+    .pstep h3{margin-bottom:3px}
+    .pstep p{grid-column:2}
+  }
 </style>
 </head>
 <body>
@@ -325,12 +385,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div class="h2">Our <em>work</em></div>
     <p class="lead">Real Dragon PPF jobs from our studios — tap any clip to play.</p>
     <div class="vwall">
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/hilux.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Hilux · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/defender.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Land Rover Defender · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/kushaq.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Skoda Kushaq · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/fortuner.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Toyota Fortuner · Dragon PPF</div></div>
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/dragon-ppf.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Dragon PPF · Built tough</div></div>
-      <div class="vitem"><video src="{{ asset('ppf-assets/videos/lexus.mp4') }}" controls playsinline preload="metadata"></video><div class="cap">Lexus · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/hilux.mp4') }}" controls playsinline preload="none"></video><div class="cap">Toyota Hilux · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/defender.mp4') }}" controls playsinline preload="none"></video><div class="cap">Land Rover Defender · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/kushaq.mp4') }}" controls playsinline preload="none"></video><div class="cap">Skoda Kushaq · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/fortuner.mp4') }}" controls playsinline preload="none"></video><div class="cap">Toyota Fortuner · Dragon PPF</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/dragon-ppf.mp4') }}" controls playsinline preload="none"></video><div class="cap">Dragon PPF · Built tough</div></div>
+      <div class="vitem"><video src="{{ asset('ppf-assets/videos/lexus.mp4') }}" controls playsinline preload="none"></video><div class="cap">Lexus · Dragon PPF</div></div>
     </div>
   </div>
 </section>
