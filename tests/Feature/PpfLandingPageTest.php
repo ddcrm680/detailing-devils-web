@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\Seo\MetadataRepository;
 use App\Http\Controllers\PpfEnquiryController;
+use App\Services\Seo\EmptyMetadataRepository;
+use App\Services\Seo\SeoResolver;
+use App\Services\Seo\SeoSitemap;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -33,7 +38,41 @@ class PpfLandingPageTest extends TestCase
         $store = Route::getRoutes()->getByName('landing.ppf.store');
         $this->assertContains('throttle:10,1', $store->gatherMiddleware());
         $this->assertSame(PpfEnquiryController::class.'@store', $store->getActionName());
-        $this->assertSame(['robots' => 'noindex, nofollow', 'sitemap' => false], Route::getRoutes()->getByName('landing.ppf.thank-you')->defaults['_seo']);
+        $this->assertSame(['public' => false, 'robots' => 'noindex, nofollow', 'sitemap' => false], Route::getRoutes()->getByName('landing.ppf.thank-you')->defaults['_seo']);
+    }
+
+    public function test_standalone_ads_pages_preserve_robots_policies_and_stay_out_of_seo_inventory_and_sitemap(): void
+    {
+        DB::shouldReceive('connection')->never();
+        $this->app->instance(MetadataRepository::class, new EmptyMetadataRepository);
+        $this->app->forgetInstance(SeoResolver::class);
+        $ids = array_map(fn ($page) => $page->id, app(SeoResolver::class)->inventory());
+        $sitemap = app(SeoSitemap::class);
+        $urls = $sitemap->urls($sitemap->xml());
+        foreach ([
+            'landing.ppf' => null,
+            'landing.ppf.thank-you' => 'noindex, nofollow',
+        ] as $name => $robots) {
+            $this->assertNotContains($name, $ids);
+            $route = Route::getRoutes()->getByName($name);
+            $this->assertNotContains(config('seo.origin').'/'.$route->uri(), $urls);
+            $policy = $route->defaults['_seo'];
+            $this->assertFalse($policy['public']);
+            $this->assertFalse($policy['sitemap']);
+            if ($robots === null) {
+                $this->assertArrayNotHasKey('robots', $policy);
+            } else {
+                $this->assertSame($robots, $policy['robots']);
+            }
+            $html = $this->get('/'.$route->uri())->assertOk()->getContent();
+            $document = new \DOMDocument;
+            @$document->loadHTML($html);
+            $xpath = new \DOMXPath($document);
+            $this->assertSame($robots === null ? 0 : 1, $xpath->query('//meta[@name="robots"]')->length);
+            if ($robots !== null) {
+                $this->assertSame($robots, $xpath->evaluate('string(/html/head/meta[@name="robots"]/@content)'));
+            }
+        }
     }
 
     public function test_valid_gtm_renders_once_in_both_pages_without_conversion_tags(): void
