@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\PpfEnquiryController;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PpfLandingPageTest extends TestCase
@@ -10,6 +12,28 @@ class PpfLandingPageTest extends TestCase
     {
         parent::setUp();
         config()->set('services.ppf_gtm_id', null);
+    }
+
+    public function test_ppf_routes_are_registered_once_with_existing_methods_and_middleware(): void
+    {
+        $routes = collect(Route::getRoutes()->getRoutes());
+        foreach ([
+            'landing.ppf' => ['paint-protection-film', ['GET', 'HEAD']],
+            'landing.ppf.thank-you' => ['paint-protection-film/thank-you', ['GET', 'HEAD']],
+            'landing.ppf.store' => ['paint-protection-film/enquiry', ['POST']],
+        ] as $name => [$uri, $methods]) {
+            $matches = $routes->filter(fn ($route) => $route->getName() === $name);
+            $this->assertCount(1, $matches);
+            $route = $matches->first();
+            $this->assertSame($uri, $route->uri());
+            $this->assertSame($methods, $route->methods());
+            $this->assertContains('web', $route->gatherMiddleware());
+            $this->assertCount(1, $routes->filter(fn ($candidate) => $candidate->uri() === $uri));
+        }
+        $store = Route::getRoutes()->getByName('landing.ppf.store');
+        $this->assertContains('throttle:10,1', $store->gatherMiddleware());
+        $this->assertSame(PpfEnquiryController::class.'@store', $store->getActionName());
+        $this->assertSame(['robots' => 'noindex, nofollow', 'sitemap' => false], Route::getRoutes()->getByName('landing.ppf.thank-you')->defaults['_seo']);
     }
 
     public function test_valid_gtm_renders_once_in_both_pages_without_conversion_tags(): void
@@ -73,11 +97,15 @@ class PpfLandingPageTest extends TestCase
 
     public function test_form_preserves_agency_redirect_and_keeps_tracking_inactive(): void
     {
+        $html = $this->get('/paint-protection-film')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<form\b[^>]*id="leadForm"[\s\S]*id="submissionStatus"[\s\S]*<\/form>/', $html);
+
         $this->get('/paint-protection-film')->assertOk()
             ->assertSee('whatsapp.searchParams.set', false)
             ->assertSee('window.location.href', false)
             ->assertSee(json_encode(route('landing.ppf.thank-you')), false)
-            ->assertSee('.then(go).catch(go)', false)
+            ->assertSee('await sheetRequest', false)
+            ->assertSee(json_encode(route('landing.ppf.store')), false)
             ->assertSee("mode:'no-cors'", false)
             ->assertDontSee('gtag(', false)
             ->assertDontSee('fbq(', false);

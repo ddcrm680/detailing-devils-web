@@ -351,7 +351,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
 
     <div class="leadform">
-      <form id="leadForm" method="POST" action="{{ route('landing.ppf') }}">
+      <form id="leadForm" method="POST" action="{{ route('landing.ppf.store') }}">
+        @csrf
         <h3>Request a call back</h3>
         <div class="sm">Your details are safe with us.</div>
 
@@ -369,6 +370,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <input type="hidden" name="page" value="PPF">
 
         <button type="submit" class="btn btn-red" id="submitBtn" disabled>Get My Free Quote →</button>
+        <p id="submissionStatus" role="status" aria-live="polite"></p>
         <noscript>JavaScript is required to send this enquiry. Please call or WhatsApp us instead.</noscript>
         <div class="consent">By submitting you agree to be contacted about your enquiry.</div>
       </form>
@@ -418,16 +420,37 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending...';
     var data = Object.fromEntries(new FormData(e.target).entries());
+    var csrfToken = data._token;
+    delete data._token;
     data.timestamp = new Date().toISOString();
 
     // Preserve the agency's session copy and submission/redirect behavior.
     try { sessionStorage.setItem('dd_lead', JSON.stringify(data)); } catch(error){}
     function go(){ window.location.href = @json(route('landing.ppf.thank-you')); }
 
-    if (SHEET_ENDPOINT.indexOf('http') !== 0) { go(); return; }
-    // Known limitation: no-cors hides the response; redirect does not prove a Sheet write.
-    fetch(SHEET_ENDPOINT, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)})
-      .then(go).catch(go);
+    // Preserve the agency's ten-field Sheet request independently of the local save.
+    var sheetRequest = SHEET_ENDPOINT.indexOf('http') === 0
+      ? fetch(SHEET_ENDPOINT, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}).catch(function(){})
+      : Promise.resolve();
+    fetch(@json(route('landing.ppf.store')), {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json', 'Accept':'application/json', 'X-CSRF-TOKEN':csrfToken},
+      body:JSON.stringify(data)
+    }).then(async function(response){
+      var result = await response.json();
+      if (!response.ok || result.success !== true) {
+        var errors = result.errors ? Object.values(result.errors).flat().join(' ') : result.message;
+        throw new Error(errors || 'Your website copy could not be saved.');
+      }
+      await sheetRequest;
+      // The Sheet response remains opaque: redirect is not proof of a Sheet write.
+      go();
+    }).catch(function(error){
+      document.getElementById('submissionStatus').textContent = error.message + ' Your Google Sheets request may already have been sent; please contact us before retrying.';
+      submitting = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Get My Free Quote \u2192';
+    });
   });
 </script>
 </body>

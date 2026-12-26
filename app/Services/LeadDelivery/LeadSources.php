@@ -76,6 +76,7 @@ class LeadSources
                 'city',
                 'car_model',
                 'interested_in',
+                'TypeMessage',
                 'source',
                 'query_type',
                 'created_on',
@@ -93,14 +94,16 @@ class LeadSources
     {
         $query = DB::table($this->table($source).' as leads');
         $filters = $source === 'homepage'
-            ? ['source' => 'website-home', 'query_type' => 'service-enquiry']
+            ? ['source' => ['website-home', 'website-ppf'], 'query_type' => 'service-enquiry']
             : ['record_type' => self::FORMS[$source][1]];
 
         foreach ($filters as $field => $value) {
             if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-                $query->whereRaw("BINARY leads.{$field} = ?", [$value]);
+                $values = (array) $value;
+                $placeholders = implode(', ', array_fill(0, count($values), '?'));
+                $query->whereRaw("BINARY leads.{$field} IN ({$placeholders})", $values);
             } else {
-                $query->where('leads.'.$field, $value);
+                $query->whereIn('leads.'.$field, (array) $value);
             }
         }
 
@@ -134,6 +137,7 @@ class LeadSources
     public function payload(string $source, stdClass $row, string $reference): array
     {
         $home = $source === 'homepage';
+        $ppf = $home && ($row->source ?? null) === 'website-ppf';
         $timestamp = $home ? ($row->created_on ?? null) : ($row->add_franchise_date ?? null);
         if (empty($timestamp) || str_starts_with($timestamp, '0000-')) {
             throw new InvalidArgumentException('missing_submission_timestamp');
@@ -164,6 +168,25 @@ class LeadSources
         $details = [];
         if ($home) {
             $details['vehicle'] = $this->text($row->car_model ?? null);
+            if ($ppf) {
+                try {
+                    $stored = json_decode($row->TypeMessage ?? '', true, 512, JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    throw new InvalidArgumentException('invalid_lead_encoding');
+                }
+                if (! is_array($stored)) {
+                    throw new InvalidArgumentException('invalid_lead_fields');
+                }
+                foreach ([
+                    'message' => 'message',
+                    'gclid' => 'gclid',
+                    'source' => 'campaign_source',
+                    'page' => 'page',
+                    'timestamp' => 'browser_submitted_at',
+                ] as $column => $field) {
+                    $details[$field] = $this->text($stored[$column] ?? null);
+                }
+            }
         } else {
             foreach ($source === 'prime' ? self::PRIME : self::FRANCHISE as $column => $field) {
                 $details[$field] = $this->text($row->{$column} ?? null);
@@ -176,7 +199,7 @@ class LeadSources
             'schema_version' => '1.0',
             'lead_reference' => $reference,
             'website_source' => 'detailing-devils-website',
-            'form' => ['name' => self::FORMS[$source][0], 'type' => self::FORMS[$source][1]],
+            'form' => ['name' => $ppf ? 'PPF Enquiry' : self::FORMS[$source][0], 'type' => self::FORMS[$source][1]],
             'submitted_at' => $submitted->utc()->toIso8601String(),
             'customer' => $customer,
             'enquiry' => [

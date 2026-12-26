@@ -112,6 +112,147 @@ class LeadWebhookDeliveryTest extends TestCase
         $this->artisan('leads:deliver', ['--activate' => true, '--force' => true])->assertSuccessful();
     }
 
+    private function ppfFields(): array
+    {
+        return [
+            'name' => 'Synthetic PPF Applicant',
+            'phone' => '9876543210',
+            'city' => 'Jaipur',
+            'car' => 'Test Vehicle',
+            'message' => 'Synthetic test only',
+            'service' => 'PPF',
+            'gclid' => 'TEST-GCLID',
+            'source' => 'google',
+            'page' => 'PPF',
+            'timestamp' => now()->utc()->toIso8601String(),
+        ];
+    }
+
+    public function test_ppf_submission_uses_the_existing_service_checkpoint_and_retries_without_duplicate_delivery(): void
+    {
+        $this->activate();
+        $checkpoints = LeadDelivery::all()->toArray();
+        $data = $this->ppfFields();
+        $this->postJson(route('landing.ppf.store'), $data)->assertOk()->assertJson(['success' => true, 'created' => true]);
+        $this->assertSame(1, DB::table('tbl_SaveContactForm7_8')->count());
+        $this->assertSame(0, DB::table('tbl_common_leads')->count());
+        $row = DB::table('tbl_SaveContactForm7_8')->first();
+        $this->assertSame('Synthetic PPF Applicant', $row->first_name);
+        $this->assertSame('+919876543210', $row->your_phone);
+        $this->assertSame('Jaipur', $row->city);
+        $this->assertSame('Test Vehicle', $row->car_model);
+        $this->assertSame('PPF', $row->interested_in);
+        $this->assertSame('website-ppf', $row->source);
+        $this->assertSame('service-enquiry', $row->query_type);
+        $this->assertSame(now()->toDateTimeString(), $row->created_on);
+        $this->assertSame(array_intersect_key($data, array_flip(['message', 'gclid', 'source', 'page', 'timestamp'])), json_decode($row->TypeMessage, true));
+        $this->response = fn () => Http::response([], 500);
+        $this->runDelivery();
+        $delivery = $this->delivery();
+        $this->assertSame('homepage', $delivery->source);
+        $this->assertSame((int) $row->id, $delivery->source_record_id);
+        $this->assertSame('pending', $delivery->status);
+        $this->assertSame('detailing-devils-website', $delivery->payload['website_source']);
+        $this->assertSame(['name' => 'PPF Enquiry', 'type' => 'service-enquiry'], $delivery->payload['form']);
+        $this->assertSame('service', $delivery->payload['enquiry']['kind']);
+        $this->assertSame('PPF', $delivery->payload['enquiry']['service_interest']);
+        $this->assertNull($delivery->payload['enquiry']['franchise_model']);
+        $this->assertSame([
+            'vehicle' => 'Test Vehicle',
+            'message' => 'Synthetic test only',
+            'gclid' => 'TEST-GCLID',
+            'campaign_source' => 'google',
+            'page' => 'PPF',
+            'browser_submitted_at' => $data['timestamp'],
+        ], $delivery->payload['enquiry']['details']);
+        $this->travel(2)->minutes();
+        $this->response = fn () => Http::response([], 200);
+        $this->runDelivery();
+        $this->runDelivery();
+        $this->assertSame('delivered', $delivery->fresh()->status);
+        $this->assertSame($delivery->reference, $delivery->fresh()->reference);
+        $this->assertSame(1, LeadDelivery::query()->where('source_record_id', '>', 0)->count());
+        $this->assertSame($checkpoints, LeadDelivery::query()->where('source_record_id', 0)->get()->toArray());
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request->hasHeader('Idempotency-Key', $delivery->reference));
+    }
+
+    public function test_service_checkpoint_excludes_historical_ppf_and_filters_exact_website_markers(): void
+    {
+        $this->lead('homepage', ['source' => 'website-ppf', 'interested_in' => 'PPF']);
+        $this->activate();
+        $this->lead('homepage', ['source' => 'website-ppf', 'query_type' => 'franchise']);
+        $this->lead('homepage', ['source' => 'Website-ppf']);
+        $this->lead('homepage', ['source' => 'another-application']);
+        $this->lead('homepage', ['source' => 'website-home', 'query_type' => 'Service-Enquiry']);
+        $this->runDelivery();
+        Http::assertNothingSent();
+        $this->assertSame(4, LeadDelivery::count());
+        $this->postJson(route('landing.ppf.store'), $this->ppfFields())->assertOk();
+        $this->lead();
+        $this->lead('prime');
+        $this->lead('fofo');
+        $this->lead('xclusive');
+        $this->runDelivery();
+        Http::assertSentCount(5);
+        $this->assertSame(4, LeadDelivery::query()->where('source_record_id', 0)->count());
+        $this->assertEqualsCanonicalizing(['PPF Enquiry', 'Enquiry', 'Prime Franchise Application', 'FOFO Franchise Application', 'X-Clusive Franchise Application'], LeadDelivery::query()->where('source_record_id', '>', 0)->get()->map(fn ($delivery) => $delivery->payload['form']['name'])->all());
+    }
+
+    public function test_ppf_validation_respects_existing_column_limits_and_never_activates_delivery(): void
+    {
+        $data = $this->ppfFields();
+        foreach ([
+            ['phone' => '++++++++++'],
+            ['service' => 'FOFO'],
+            ['page' => 'Other'],
+            ['name' => '   '],
+            ['name' => str_repeat('x', 51)],
+            ['city' => str_repeat('x', 51)],
+            ['car' => str_repeat('x', 121)],
+            ['message' => str_repeat('x', 4001)],
+        ] as $invalid) {
+            $this->postJson(route('landing.ppf.store'), array_replace($data, $invalid))->assertUnprocessable();
+        }
+        $this->assertSame(0, DB::table('tbl_SaveContactForm7_8')->count());
+        $this->assertSame(0, LeadDelivery::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_ppf_save_failure_returns_a_safe_error_without_sending_a_webhook(): void
+    {
+        Schema::drop('tbl_SaveContactForm7_8');
+        $this->postJson(route('landing.ppf.store'), $this->ppfFields())->assertStatus(503)
+            ->assertJson(['success' => false])->assertDontSee('SQLSTATE');
+        $this->assertSame(0, LeadDelivery::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_ppf_keeps_optional_fields_empty_and_does_not_coalesce_separate_submissions(): void
+    {
+        $data = array_replace($this->ppfFields(), [
+            'city' => null, 'car' => null, 'message' => null, 'gclid' => null, 'source' => null,
+        ]);
+        $this->postJson(route('landing.ppf.store'), $data)->assertOk();
+        $this->postJson(route('landing.ppf.store'), $data)->assertOk();
+        $this->assertSame(2, DB::table('tbl_SaveContactForm7_8')->count());
+        $row = DB::table('tbl_SaveContactForm7_8')->first();
+        $payload = app(LeadSources::class)->payload('homepage', $row, (string) Str::uuid());
+        $this->assertSame(['page' => 'PPF', 'browser_submitted_at' => $data['timestamp']], $payload['enquiry']['details']);
+        $this->assertSame(0, LeadDelivery::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_invalid_ppf_metadata_is_held_for_review_instead_of_sent(): void
+    {
+        $this->activate();
+        $this->lead('homepage', ['source' => 'website-ppf', 'interested_in' => 'PPF', 'TypeMessage' => '{invalid']);
+        $this->runDelivery();
+        $this->assertSame('review', $this->delivery()->status);
+        $this->assertSame('invalid_lead_encoding', $this->delivery()->last_error);
+        Http::assertNothingSent();
+    }
+
     private function runDelivery(int $limit = 25): void
     {
         config()->set('lead_delivery.enabled', true);

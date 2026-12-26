@@ -37,8 +37,5 @@ require __DIR__.'/legal.php';
 // Studio locator
 require __DIR__.'/studios.php';
 
-// Standalone PPF campaign pages.
-Route::view('/paint-protection-film', 'landing-pages.paint-protection-film.index')->name('landing.ppf');
-Route::view('/paint-protection-film/thank-you', 'landing-pages.paint-protection-film.thankyou')
-    ->defaults('_seo', ['robots' => 'noindex, nofollow', 'sitemap' => false])
-    ->name('landing.ppf.thank-you');
+// Standalone PPF campaign routes
+require __DIR__.'/ppf.php';
