@@ -43,7 +43,22 @@ class PpfEnquiryController extends Controller
             throw ValidationException::withMessages(['name' => 'Enter your name.']);
         }
         try {
-            $details = array_intersect_key($data, array_flip(['message', 'gclid', 'source', 'page', 'timestamp']));
+            $summary = [];
+            foreach ([
+                'Vehicle' => $data['car'] ?? null,
+                'Interested in' => 'PPF',
+                'Message' => $data['message'] ?? null,
+                'Campaign source' => $data['source'] ?? null,
+                'GCLID' => $data['gclid'] ?? null,
+                'Page' => $data['page'] ?? null,
+                'Timestamp' => $data['timestamp'] ?? null,
+            ] as $label => $value) {
+                if (filled($value)) {
+                    $value = str_replace(["\r\n", "\r"], "\n", trim($value));
+                    // Indent continuation lines so customer text cannot become another field.
+                    $summary[] = $label.': '.str_replace("\n", "\n  ", $value);
+                }
+            }
             $inserted = DB::table('tbl_SaveContactForm7_8')->insert([
                 'first_name' => $data['name'],
                 'last_name' => null,
@@ -51,7 +66,7 @@ class PpfEnquiryController extends Controller
                 'city' => $data['city'] ?? null,
                 'car_model' => $data['car'] ?? null,
                 'interested_in' => 'PPF',
-                'TypeMessage' => json_encode($details, JSON_THROW_ON_ERROR),
+                'TypeMessage' => implode("\n", $summary),
                 'source' => 'website-ppf',
                 'query_type' => 'service-enquiry',
                 'created_on' => now()->toDateTimeString(),

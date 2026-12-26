@@ -145,7 +145,15 @@ class LeadWebhookDeliveryTest extends TestCase
         $this->assertSame('website-ppf', $row->source);
         $this->assertSame('service-enquiry', $row->query_type);
         $this->assertSame(now()->toDateTimeString(), $row->created_on);
-        $this->assertSame(array_intersect_key($data, array_flip(['message', 'gclid', 'source', 'page', 'timestamp'])), json_decode($row->TypeMessage, true));
+        $this->assertSame(implode("\n", [
+            'Vehicle: Test Vehicle',
+            'Interested in: PPF',
+            'Message: Synthetic test only',
+            'Campaign source: google',
+            'GCLID: TEST-GCLID',
+            'Page: PPF',
+            'Timestamp: '.$data['timestamp'],
+        ]), $row->TypeMessage);
         $this->response = fn () => Http::response([], 500);
         $this->runDelivery();
         $delivery = $this->delivery();
@@ -199,6 +207,46 @@ class LeadWebhookDeliveryTest extends TestCase
         $this->assertEqualsCanonicalizing(['PPF Enquiry', 'Enquiry', 'Prime Franchise Application', 'FOFO Franchise Application', 'X-Clusive Franchise Application'], LeadDelivery::query()->where('source_record_id', '>', 0)->get()->map(fn ($delivery) => $delivery->payload['form']['name'])->all());
     }
 
+    public function test_existing_ppf_json_records_keep_the_same_payload_and_are_not_rewritten(): void
+    {
+        $this->activate();
+        $data = $this->ppfFields();
+        $json = json_encode(array_intersect_key($data, array_flip(['message', 'gclid', 'source', 'page', 'timestamp'])), JSON_THROW_ON_ERROR);
+        $id = $this->lead('homepage', ['source' => 'website-ppf', 'interested_in' => 'PPF', 'TypeMessage' => $json]);
+        $row = DB::table('tbl_SaveContactForm7_8')->where('id', $id)->first();
+        $before = (array) $row;
+        $oldPayload = app(LeadSources::class)->payload('homepage', $row, 'same-reference');
+        $this->postJson(route('landing.ppf.store'), $data)->assertOk();
+        $newRow = DB::table('tbl_SaveContactForm7_8')->orderByDesc('id')->first();
+        $newPayload = app(LeadSources::class)->payload('homepage', $newRow, 'same-reference');
+        $this->assertSame($oldPayload['enquiry'], $newPayload['enquiry']);
+        $this->assertSame($oldPayload['form'], $newPayload['form']);
+        $this->runDelivery();
+        $this->assertSame(2, LeadDelivery::query()->where('status', 'delivered')->count());
+        $this->assertSame($before, (array) DB::table('tbl_SaveContactForm7_8')->where('id', $id)->first());
+        Http::assertSentCount(2);
+    }
+
+    public function test_readable_ppf_metadata_preserves_multiline_answers_without_mistaking_them_for_attribution(): void
+    {
+        $data = array_replace($this->ppfFields(), [
+            'car' => "Test Vehicle\nGCLID: not-attribution",
+            'message' => "First line\r\nCampaign source: customer text\r\n\r\n  Final line: detail",
+            'source' => "google\nPage: customer attribution text",
+        ]);
+        $this->postJson(route('landing.ppf.store'), $data)->assertOk();
+        $row = DB::table('tbl_SaveContactForm7_8')->first();
+        $this->assertStringContainsString("Message: First line\n  Campaign source: customer text\n  \n    Final line: detail", $row->TypeMessage);
+        $this->assertStringContainsString("Campaign source: google\n  Page: customer attribution text", $row->TypeMessage);
+        $payload = app(LeadSources::class)->payload('homepage', $row, (string) Str::uuid());
+        $this->assertSame($data['car'], $payload['enquiry']['details']['vehicle']);
+        $this->assertSame(str_replace("\r\n", "\n", $data['message']), $payload['enquiry']['details']['message']);
+        $this->assertSame($data['source'], $payload['enquiry']['details']['campaign_source']);
+        $this->assertSame('TEST-GCLID', $payload['enquiry']['details']['gclid']);
+        $this->assertSame('PPF', $payload['enquiry']['details']['page']);
+        Http::assertNothingSent();
+    }
+
     public function test_ppf_accepts_international_mobile_numbers_without_changing_their_country_code(): void
     {
         foreach (['+919876543210', '+12025550123'] as $phone) {
@@ -250,6 +298,7 @@ class LeadWebhookDeliveryTest extends TestCase
         $this->assertSame(2, DB::table('tbl_SaveContactForm7_8')->count());
         $row = DB::table('tbl_SaveContactForm7_8')->first();
         $payload = app(LeadSources::class)->payload('homepage', $row, (string) Str::uuid());
+        $this->assertSame("Interested in: PPF\nPage: PPF\nTimestamp: ".$data['timestamp'], $row->TypeMessage);
         $this->assertSame(['page' => 'PPF', 'browser_submitted_at' => $data['timestamp']], $payload['enquiry']['details']);
         $this->assertSame(0, LeadDelivery::count());
         Http::assertNothingSent();

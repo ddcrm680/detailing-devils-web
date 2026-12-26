@@ -169,14 +169,7 @@ class LeadSources
         if ($home) {
             $details['vehicle'] = $this->text($row->car_model ?? null);
             if ($ppf) {
-                try {
-                    $stored = json_decode($row->TypeMessage ?? '', true, 512, JSON_THROW_ON_ERROR);
-                } catch (JsonException) {
-                    throw new InvalidArgumentException('invalid_lead_encoding');
-                }
-                if (! is_array($stored)) {
-                    throw new InvalidArgumentException('invalid_lead_fields');
-                }
+                $stored = $this->ppfMetadata($row->TypeMessage ?? '');
                 foreach ([
                     'message' => 'message',
                     'gclid' => 'gclid',
@@ -220,6 +213,37 @@ class LeadSources
         }
 
         return $payload;
+    }
+
+    private function ppfMetadata(string $message): array
+    {
+        if (str_starts_with($message, 'Vehicle: ') || str_starts_with($message, 'Interested in: ')) {
+            $fields = [
+                'Message' => 'message',
+                'Campaign source' => 'source',
+                'GCLID' => 'gclid',
+                'Page' => 'page',
+                'Timestamp' => 'timestamp',
+            ];
+            preg_match_all('/^(Message|Campaign source|GCLID|Page|Timestamp): (.*(?:\n  .*)*)/m', $message, $matches, PREG_SET_ORDER);
+            $stored = [];
+            foreach ($matches as $match) {
+                $stored[$fields[$match[1]]] = str_replace("\n  ", "\n", $match[2]);
+            }
+
+            return $stored;
+        }
+
+        try {
+            $stored = json_decode($message, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new InvalidArgumentException('invalid_lead_encoding');
+        }
+        if (! is_array($stored)) {
+            throw new InvalidArgumentException('invalid_lead_fields');
+        }
+
+        return $stored;
     }
 
     private function text(mixed $value): ?string
